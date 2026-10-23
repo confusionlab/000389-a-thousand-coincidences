@@ -12,7 +12,7 @@ No dependencies or build step. Use a local server rather than opening the HTML f
 
 Arrows show cause and effect from left to right. Start at the desired event on the right and trace backward. Four conditions must all align: his timing, her route, an open coffee, and a small disruption. Each condition has two alternative paths; either path can satisfy it. The converging diamond means all four conditions are required, not that any one is sufficient. The 08:42 timing is a narrative assumption, not a computed schedule.
 
-The opening view favors readability and the final event; some branches extend below or to the left of the screen. Drag the plane to pan; scroll to zoom around the pointer. Focus the map and use arrow keys to pan or Home to fit the full graph. Nodes are not interactive or editable. On small screens, zoom in to read individual events.
+The map fills the screen with no surrounding title, instructions, or interface copy. The opening view favors readability and the final event; some branches extend below or to the left of the screen. Drag with one finger or a mouse to pan; pinch with two fingers to zoom around their midpoint, or scroll to zoom around the pointer. Lifting one finger continues panning without a jump. Focus the map and use arrow keys to pan or Home to fit the full graph. Nodes are not interactive or editable.
 
 ## Edit the sketch
 

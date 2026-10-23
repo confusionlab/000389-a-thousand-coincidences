@@ -19,7 +19,7 @@ for (const lane of lanes) {
   const label = element('div', 'lane-label');
   label.style.top = `${lane.y}px`;
   label.style.setProperty('--lane', lane.color);
-  label.append(element('strong', '', lane.label), element('span', '', lane.caption));
+  label.append(element('strong', '', lane.label));
   nodeLayer.append(label);
 }
 
@@ -33,7 +33,6 @@ for (const node of nodes) {
   if (node.number) card.append(element('span', 'number', node.number));
   if (node.kind === 'outcome') card.append(element('div', 'eyebrow', 'THE DESIRED EVENT / 08:42'));
   card.append(element('h2', '', node.title), element('p', '', node.description));
-  if (node.note) card.append(element('p', 'note', node.note));
   nodeLayer.append(card);
   elements.set(node.id, card);
 }
@@ -43,9 +42,7 @@ const junction = element('div', 'junction');
 junction.style.top = `${junctionCenter.y - 15}px`;
 const junctionLabel = element('div', 'junction-label', 'ALL FOUR ALIGN');
 junctionLabel.style.top = `${junctionCenter.y - 53}px`;
-const junctionDescription = element('div', 'junction-description', 'Same place. Same moment.\nAll four are required.');
-junctionDescription.style.top = `${junctionCenter.y + 39}px`;
-nodeLayer.append(junction, junctionLabel, junctionDescription);
+nodeLayer.append(junction, junctionLabel);
 
 function anchor(id, side) {
   const card = elements.get(id);
@@ -95,7 +92,7 @@ function drawConnections() {
 
 let scale = 1;
 let offset = { x: 0, y: 0 };
-let drag = null;
+const pointers = new Map();
 let hasNavigated = false;
 
 function renderCamera() {
@@ -115,27 +112,43 @@ function openingView() {
 }
 
 viewport.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || drag) return;
-  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  if (event.button !== 0) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   hasNavigated = true;
   viewport.setPointerCapture(event.pointerId);
   viewport.classList.add('dragging');
   viewport.focus({ preventScroll: true });
 });
 
-viewport.addEventListener('pointermove', event => {
-  if (!drag || drag.id !== event.pointerId) return;
-  offset.x += event.clientX - drag.x;
-  offset.y += event.clientY - drag.y;
-  drag.x = event.clientX;
-  drag.y = event.clientY;
+function gesture() {
+  const [first, second] = pointers.values();
+  const bounds = viewport.getBoundingClientRect();
+  return {
+    x: (second ? (first.x + second.x) / 2 : first.x) - bounds.left,
+    y: (second ? (first.y + second.y) / 2 : first.y) - bounds.top,
+    distance: second ? Math.hypot(second.x - first.x, second.y - first.y) : 0,
+  };
+}
+
+function zoomAt(point, nextScale, previousPoint = point) {
+  const clampedScale = Math.min(2, Math.max(0.18, nextScale));
+  const ratio = clampedScale / scale;
+  offset = { x: point.x - (previousPoint.x - offset.x) * ratio, y: point.y - (previousPoint.y - offset.y) * ratio };
+  scale = clampedScale;
   renderCamera();
+}
+
+viewport.addEventListener('pointermove', event => {
+  if (!pointers.has(event.pointerId)) return;
+  const previous = gesture();
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  const current = gesture();
+  zoomAt(current, previous.distance > 0 ? scale * current.distance / previous.distance : scale, previous);
 });
 
 function stopDrag(event) {
-  if (drag?.id !== event.pointerId) return;
-  drag = null;
-  viewport.classList.remove('dragging');
+  pointers.delete(event.pointerId);
+  if (pointers.size === 0) viewport.classList.remove('dragging');
 }
 viewport.addEventListener('pointerup', stopDrag);
 viewport.addEventListener('pointercancel', stopDrag);
@@ -147,11 +160,7 @@ viewport.addEventListener('wheel', event => {
   const bounds = viewport.getBoundingClientRect();
   const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
-  const nextScale = Math.min(2, Math.max(0.18, scale * Math.exp(-delta * 0.002)));
-  const ratio = nextScale / scale;
-  offset = { x: point.x - (point.x - offset.x) * ratio, y: point.y - (point.y - offset.y) * ratio };
-  scale = nextScale;
-  renderCamera();
+  zoomAt(point, scale * Math.exp(-delta * 0.002));
 }, { passive: false });
 
 viewport.addEventListener('keydown', event => {
